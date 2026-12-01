@@ -66,6 +66,13 @@
         return Math.hypot(velocity_x, velocity_y);
     }
 
+    /* energies: kinetic E_c = m v²/2, potential E_p = m g y (ground reference), mechanical E_m */
+    function energies(mass, gravity, height, speed) {
+        const kinetic = mass * speed * speed / 2;
+        const potential = mass * gravity * height;
+        return { kinetic, potential, mechanical: kinetic + potential };
+    }
+
     globalThis.projectile_calcul = {
         degToRad,
         positionX,
@@ -77,5 +84,6 @@
         horizontalRange,
         weightForce,
         speedMagnitude,
+        energies,
     };
 })();

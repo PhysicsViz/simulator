@@ -1,0 +1,324 @@
+<!doctype html>
+<!--
+  index.html — TEMPORARY step viewer for the fluid simulation: shows each
+  successive version under src/fluids/simple/ in an iframe, with a short
+  description, previous/next navigation (buttons, step dots, arrow keys) and
+  the current step kept in the URL hash. Delete this folder and its home-page
+  block once the fluid exercise is final.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fluide — étapes de création</title>
+    <link rel="stylesheet" href="../../../styles.css">
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        margin: 0;
+      }
+
+      .viewer {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        padding: 14px 18px 18px;
+      }
+
+      .step-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+
+      .step-bar .step-text {
+        flex: 1 1 320px;
+        min-width: 0;
+      }
+
+      .step-bar h1 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .step-bar p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .step-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .step-counter {
+        min-width: 4.5em;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .step-dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .step-dots button {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 0.8rem;
+      }
+
+      .step-dots button[aria-current="step"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+      }
+
+      .open-link {
+        color: var(--accent);
+        font-size: 0.88rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .frame-wrap {
+        flex: 1;
+        min-height: 360px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+
+      .frame-wrap iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-bar">
+      <a class="brand" href="../../../index.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 20 Q 12 -6 21 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="16.7" cy="12.5" r="2.4" fill="currentColor"/>
+        </svg>
+        Physics Simulator
+      </a>
+      <span class="crumb" data-i18n="crumb"></span>
+      <span class="spacer"></span>
+      <button id="language_toggle" type="button">EN</button>
+    </header>
+
+    <main class="viewer">
+      <section class="step-bar">
+        <div class="step-nav">
+          <button id="previous_button" type="button" data-i18n-label="previous">◀</button>
+          <span class="step-counter" id="step_counter"></span>
+          <button id="next_button" type="button" data-i18n-label="next">▶</button>
+        </div>
+        <div class="step-text">
+          <h1 id="step_title"></h1>
+          <p id="step_description"></p>
+        </div>
+        <div class="step-dots" id="step_dots"></div>
+        <a class="open-link" id="open_link" target="_blank" rel="noopener" data-i18n="open_alone"></a>
+      </section>
+      <div class="frame-wrap">
+        <iframe id="step_frame" title="Simulation"></iframe>
+      </div>
+    </main>
+
+    <script>
+      /* Step viewer: navigate the successive fluid-simulation versions, FR/EN toggle shared with the site. */
+      (() => {
+          const strings = {
+              crumb: { fr: "Fluide — étapes de création", en: "Fluid — build steps" },
+              open_alone: { fr: "Ouvrir seule ↗", en: "Open alone ↗" },
+              previous: { fr: "Étape précédente", en: "Previous step" },
+              next: { fr: "Étape suivante", en: "Next step" },
+              step: { fr: "Étape", en: "Step" },
+          };
+
+          const steps = [
+              {
+                  title: { fr: "Une balle qui tombe dans une boîte", en: "A ball falling in a box" },
+                  description: {
+                      fr: "Une seule balle lâchée au repos, soumise uniquement à son poids (a = g), arrêtée net par les bords. Euler semi-implicite à pas fixe Δt = 1/120 s. Commandes : lecture/pause, pas suivant, g.",
+                      en: "A single ball released at rest, subject only to its weight (a = g), stopped dead by the edges. Fixed-step semi-implicit Euler, Δt = 1/120 s. Controls: play/pause, single step, g.",
+                  },
+              },
+              {
+                  title: { fr: "Rebond et coefficient de restitution", en: "Bounce and coefficient of restitution" },
+                  description: {
+                      fr: "Au contact d'un bord, la composante normale de la vitesse devient v_n,après = −e v_n,avant, avec e réglable de 0 (aucun rebond) à 1 (rebond élastique).",
+                      en: "On hitting an edge, the normal velocity component becomes v_n,after = −e v_n,before, with e adjustable from 0 (no bounce) to 1 (elastic bounce).",
+                  },
+              },
+              {
+                  title: { fr: "Cadre mobile et redimensionnable", en: "Movable, resizable container" },
+                  description: {
+                      fr: "La balle est contenue dans un cadre que l'on déplace et redimensionne à la souris ; le rebond s'applique à la vitesse relative à la paroi, ce qui donne des mouvements latéraux. Rayon r réglable.",
+                      en: "The ball sits in a container you move and resize with the pointer; the bounce applies to the velocity relative to the wall, which produces sideways motion. Adjustable radius r.",
+                  },
+              },
+              {
+                  title: { fr: "Plusieurs balles et chocs entre balles", en: "Many balls and ball–ball collisions" },
+                  description: {
+                      fr: "Des balles identiques disposées en grille (nombre, colonnes, espacement) ; chocs balle–balle et balle–paroi avec le même coefficient e, résolus en plusieurs passes par pas.",
+                      en: "Identical balls laid out on a grid (count, columns, spacing); ball–ball and ball–wall collisions with the same coefficient e, resolved over several passes per step.",
+                  },
+              },
+              {
+                  title: { fr: "Rotation et ouverture du cadre", en: "Rotating and opening the container" },
+                  description: {
+                      fr: "Le cadre peut être incliné d'un angle quelconque et son couvercle retiré : les parois deviennent des segments, et l'on peut « verser » les balles.",
+                      en: "The container can be tilted to any angle and its lid removed: walls become segments, and the balls can be poured out.",
+                  },
+              },
+              {
+                  title: { fr: "Bruit de placement", en: "Placement noise" },
+                  description: {
+                      fr: "Un décalage aléatoire uniforme dans [−η ; η] sur chaque axe évite que les balles partent parfaitement alignées ; deux centres confondus sont séparés dans une direction aléatoire.",
+                      en: "A uniform random offset in [−η ; η] on each axis keeps the balls from starting perfectly aligned; two coincident centres are separated in a random direction.",
+                  },
+              },
+              {
+                  title: { fr: "Parois bloquées par les balles", en: "Walls blocked by the balls" },
+                  description: {
+                      fr: "Les passes de correction sont répétées jusqu'à convergence (voisins trouvés par une grille de cellules) ; une paroi que l'on rapproche s'arrête là où les balles ne peuvent plus lui faire de place.",
+                      en: "Correction passes are repeated until convergence (neighbours found through a cell grid); a wall being pushed in stops where the balls can no longer make room for it.",
+                  },
+              },
+              {
+                  title: { fr: "Le seau au bout d'une corde", en: "The bucket on a rope" },
+                  description: {
+                      fr: "Le cadre peut être balancé puis mis en rotation dans un plan vertical comme un seau au bout d'une corde (L, balancements, nombre de tours, ω² R / g au sommet), avec une vue d'ensemble dans un coin.",
+                      en: "The container can be swung and then spun in a vertical circle like a bucket on a rope (L, swings, number of turns, ω² R / g at the top), with an overview diagram in a corner.",
+                  },
+              },
+          ];
+
+          const frame = document.getElementById("step_frame");
+          const dots_container = document.getElementById("step_dots");
+          const previous_button = document.getElementById("previous_button");
+          const next_button = document.getElementById("next_button");
+          const open_link = document.getElementById("open_link");
+
+          let current_language = localStorage.getItem("simulator_language") || "fr";
+          let current_index = -1;
+
+          /* stepUrl: relative URL of one version's page (explicit index.html so file:// works) */
+          function stepUrl(index) {
+              return `../simple/fluid-simulation_${index + 1}/index.html`;
+          }
+
+          /* clampIndex: read a 1-based step number and return a valid 0-based index */
+          function clampIndex(step_number) {
+              const parsed = Number.parseInt(step_number, 10);
+              if (!Number.isFinite(parsed)) {
+                  return 0;
+              }
+              return Math.min(Math.max(parsed, 1), steps.length) - 1;
+          }
+
+          /* renderText: refresh every language-dependent text for the current step */
+          function renderText() {
+              const step = steps[current_index];
+              document.getElementById("step_counter").textContent = `${strings.step[current_language]} ${current_index + 1} / ${steps.length}`;
+              document.getElementById("step_title").textContent = step.title[current_language];
+              document.getElementById("step_description").textContent = step.description[current_language];
+              frame.title = step.title[current_language];
+              for (const button of dots_container.children) {
+                  const index = Number(button.dataset.index);
+                  button.title = steps[index].title[current_language];
+              }
+          }
+
+          /* showStep: load one version and sync navigation state */
+          function showStep(index) {
+              if (index === current_index) {
+                  return;
+              }
+              current_index = index;
+              frame.src = stepUrl(index);
+              open_link.href = stepUrl(index);
+              previous_button.disabled = index === 0;
+              next_button.disabled = index === steps.length - 1;
+              for (const button of dots_container.children) {
+                  if (Number(button.dataset.index) === index) {
+                      button.setAttribute("aria-current", "step");
+                  } else {
+                      button.removeAttribute("aria-current");
+                  }
+              }
+              history.replaceState(null, "", `#${index + 1}`);
+              renderText();
+          }
+
+          /* applyLanguage: swap static texts, aria labels, and persist the choice */
+          function applyLanguage(language) {
+              current_language = language;
+              localStorage.setItem("simulator_language", language);
+              document.documentElement.lang = language;
+              for (const element of document.querySelectorAll("[data-i18n]")) {
+                  element.textContent = strings[element.dataset.i18n][language];
+              }
+              for (const element of document.querySelectorAll("[data-i18n-label]")) {
+                  element.setAttribute("aria-label", strings[element.dataset.i18nLabel][language]);
+              }
+              document.getElementById("language_toggle").textContent = language === "fr" ? "EN" : "FR";
+              renderText();
+          }
+
+          steps.forEach((step, index) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = String(index + 1);
+              button.dataset.index = String(index);
+              button.addEventListener("click", () => showStep(index));
+              dots_container.append(button);
+          });
+
+          previous_button.addEventListener("click", () => showStep(Math.max(current_index - 1, 0)));
+          next_button.addEventListener("click", () => showStep(Math.min(current_index + 1, steps.length - 1)));
+          document.addEventListener("keydown", (event) => {
+              if (event.target instanceof HTMLInputElement) {
+                  return;
+              }
+              if (event.key === "ArrowLeft") {
+                  showStep(Math.max(current_index - 1, 0));
+              } else if (event.key === "ArrowRight") {
+                  showStep(Math.min(current_index + 1, steps.length - 1));
+              }
+          });
+          window.addEventListener("hashchange", () => showStep(clampIndex(location.hash.slice(1))));
+          document.getElementById("language_toggle").addEventListener("click", () => {
+              applyLanguage(current_language === "fr" ? "en" : "fr");
+          });
+
+          showStep(clampIndex(location.hash.slice(1)));
+          applyLanguage(current_language);
+      })();
+    </script>
+  </body>
+</html>

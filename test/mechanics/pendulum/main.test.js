@@ -1,7 +1,8 @@
 /*
  * main.test.js — Unit tests for the pendulum dynamics (calcul.js): equation of
  * motion, RK4 energy conservation, energy-based speed, tension, small-angle
- * period and bob position.
+ * period and bob position, plus energies() (hand-computed values, degenerate
+ * cases, RK4 conservation of the mechanical energy).
  */
 
 import { test } from "node:test";
@@ -21,6 +22,7 @@ const {
     tension,
     smallAnglePeriod,
     mechanicalEnergy,
+    energies,
 } = globalThis.pendulum_calcul;
 
 /* assertClose: numeric comparison within a tolerance */
@@ -106,4 +108,38 @@ test("simulate matches speedFromEnergy at the bottom crossing", () => {
     }
     const expected_speed = speedFromEnergy(degToRad(80), 0, 0, 9.81, 2);
     assertClose(bottom_speed, expected_speed, 1e-3, "max speed equals bottom energy speed");
+});
+
+test("energies returns hand-computed kinetic, potential and mechanical energy", () => {
+    const result = energies(2, 10, 2, Math.PI / 3, 3);
+    assertClose(result.kinetic, 36, 1e-9, "E_c = 2×(2×3)²/2");
+    assertClose(result.potential, 20, 1e-9, "E_p = 2×10×2×(1 − cos(60°))");
+    assertClose(result.mechanical, 56, 1e-9, "E_m");
+});
+
+test("energies handles degenerate cases", () => {
+    const lowest = energies(2, 10, 2, 0, 3);
+    assertClose(lowest.potential, 0, 1e-12, "theta = 0: E_p");
+    assertClose(lowest.mechanical, 36, 1e-9, "theta = 0: E_m = E_c");
+    const top = energies(2, 10, 2, Math.PI, 0);
+    assertClose(top.kinetic, 0, 1e-12, "omega = 0: E_c");
+    assertClose(top.potential, 80, 1e-9, "theta = π: E_p = 2 m g L");
+    const negative = energies(2, 10, 2, Math.PI / 3, -3);
+    assertClose(negative.kinetic, 36, 1e-9, "negative omega: E_c unchanged");
+    assertClose(negative.mechanical, 56, 1e-9, "negative omega: E_m unchanged");
+});
+
+test("energies: mechanical energy is conserved along an RK4 trajectory", () => {
+    const mass = 1.3;
+    const gravity = 9.81;
+    const length = 1.7;
+    const tolerance = 1e-8;
+    for (const [angle_deg, omega] of [[30, 0], [120, 0], [60, -2], [0, 5], [170, 0.5]]) {
+        const trajectory = simulate(degToRad(angle_deg), omega, gravity, length, 0.001, 10000);
+        const reference = energies(mass, gravity, length, degToRad(angle_deg), omega).mechanical;
+        for (const sample of trajectory) {
+            const result = energies(mass, gravity, length, sample.angle, sample.angular_velocity);
+            assertClose(result.mechanical, reference, tolerance, `theta0=${angle_deg}°, omega0=${omega}, t=${sample.time}`);
+        }
+    }
 });
