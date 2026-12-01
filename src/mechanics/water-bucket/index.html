@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  index.html — Placeholder of the new water-bucket visualisation (a bucket
+  swung in a vertical circle). Intentionally empty: header and a blank scene
+  panel only, until the exercise (calcul.js, main.js) is written.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Seau d'eau — Physics Simulator</title>
+    <link rel="stylesheet" href="../../../styles.css">
+    <style>
+      .exercise-page {
+        padding: 0.5em 1em 1em;
+      }
+
+      .scene-panel {
+        position: relative;
+        padding: 0.4em;
+      }
+
+      .scene-panel canvas {
+        display: block;
+        width: 100%;
+        height: min(70vh, 560px);
+        border-radius: 0.4em;
+      }
+
+      .placeholder-note {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.1em;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-bar">
+      <a class="brand" href="../../../index.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 20 Q 12 -6 21 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="16.7" cy="12.5" r="2.4" fill="currentColor"/>
+        </svg>
+        Physics Simulator
+      </a>
+      <span class="crumb" data-i18n="page_title"></span>
+      <span class="spacer"></span>
+      <button id="language_toggle" type="button">EN</button>
+    </header>
+
+    <main class="exercise-page">
+      <section class="panel scene-panel">
+        <canvas id="simulation_canvas"></canvas>
+        <p class="placeholder-note" data-i18n="under_construction"></p>
+      </section>
+    </main>
+
+    <script>
+      /* Placeholder i18n: fill data-i18n elements, FR/EN toggle persisted in localStorage. */
+      (() => {
+          const strings = {
+              page_title: { fr: "Seau d'eau", en: "Water bucket" },
+              under_construction: { fr: "Visualisation en construction", en: "Visualisation under construction" },
+          };
+          let current_language = localStorage.getItem("simulator_language") || "fr";
+
+          /* applyLanguage: swap every data-i18n element and persist the choice */
+          function applyLanguage(language) {
+              current_language = language;
+              localStorage.setItem("simulator_language", language);
+              document.documentElement.lang = language;
+              for (const element of document.querySelectorAll("[data-i18n]")) {
+                  element.textContent = strings[element.dataset.i18n][language];
+              }
+              document.getElementById("language_toggle").textContent = language === "fr" ? "EN" : "FR";
+          }
+
+          document.getElementById("language_toggle").addEventListener("click", () => {
+              applyLanguage(current_language === "fr" ? "en" : "fr");
+          });
+          applyLanguage(current_language);
+      })();
+    </script>
+  </body>
+</html>

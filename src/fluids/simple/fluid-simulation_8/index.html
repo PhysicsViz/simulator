@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<!--
+  index.html — Fluid-simulation sandbox: balls placed on a grid with a random
+  placement noise, falling under gravity and colliding around a container the
+  user can move, resize (a shrinking wall stops where the balls can no longer
+  make room for it), rotate and open, or turn like a bucket on a rope (overview
+  diagram in a corner), with a control panel (play/pause,
+  single step, gravity, coefficient of restitution, ball radius, ball count,
+  grid columns, grid gap, placement noise, container angle, open/close, rope
+  length, swings before the turns, number of turns, ω² R / g at the top,
+  start/stop the bucket).
+  Works over file:// (classic scripts).
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulation de fluide</title>
+  <style>
+    :root {
+      --background: #f4f6f8;
+      --panel: #ffffff;
+      --ink: #1d2733;
+      --border: #d8dee5;
+      --accent: #1f6feb;
+      --ball: #2a7bd8;
+      --gravity: #d32f2f;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #12161b;
+        --panel: #1b2128;
+        --ink: #e6edf3;
+        --border: #2d3540;
+        --accent: #4c8dff;
+        --ball: #5aa2ff;
+        --gravity: #ff6b6b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--background);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .app-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .app-bar .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .app-bar .brand svg { display: block; color: var(--accent); }
+    .app-bar .crumb { opacity: 0.7; font-size: 0.92rem; }
+    .app-bar .crumb::before { content: "/ "; opacity: 0.5; }
+    .embedded .app-bar { display: none; }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16em;
+      gap: 0.75em;
+      padding: 1em;
+      min-height: 360px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0.6em;
+      padding: 0.75em;
+    }
+    .scene-panel { display: flex; padding: 0.4em; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .controls { align-self: start; max-height: 100%; overflow-y: auto; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; margin-bottom: 0.8em; }
+    button {
+      min-height: 2.4em;
+      border: 1px solid var(--border);
+      border-radius: 0.4em;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85em;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+    .wide-button { width: 100%; margin-top: 0.8em; }
+    #play-button { background: var(--accent); border-color: var(--accent); color: #fff; }
+    label { display: block; font-size: 0.85em; margin: 0.6em 0 0.25em; }
+    .row { display: flex; gap: 0.5em; align-items: center; }
+    input[type="range"] { flex: 1; min-width: 0; }
+    input[type="number"] {
+      width: 4.5em;
+      font: inherit;
+      font-size: 0.85em;
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 0.3em;
+      padding: 0.2em;
+    }
+    .unit { font-size: 0.8em; }
+    @media (max-width: 700px) {
+      body { height: auto; }
+      main { grid-template-columns: 1fr; }
+      .scene-panel { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <script>
+    if (window.self !== window.top) {
+      document.documentElement.classList.add("embedded");
+    }
+  </script>
+  <header class="app-bar">
+    <a class="brand" href="../../../../index.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M3 20 Q 12 -6 21 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="16.7" cy="12.5" r="2.4" fill="currentColor"/>
+      </svg>
+      Physics Simulator
+    </a>
+    <span class="crumb">Seau d'eau</span>
+  </header>
+  <main>
+    <section class="panel scene-panel">
+      <canvas id="scene"></canvas>
+    </section>
+    <section class="panel controls">
+      <div class="buttons">
+        <button id="play-button" type="button"></button>
+        <button id="step-button" type="button">Pas suivant</button>
+      </div>
+      <label for="gravity-slider">Gravité g</label>
+      <div class="row">
+        <input id="gravity-slider" type="range" min="0" max="30" step="0.01">
+        <input id="gravity-number" type="number" min="0" max="30" step="0.01">
+        <span class="unit">m/s²</span>
+      </div>
+      <label for="restitution-slider">Coefficient de rebond e</label>
+      <div class="row">
+        <input id="restitution-slider" type="range" min="0" max="1" step="0.01">
+        <input id="restitution-number" type="number" min="0" max="1" step="0.01">
+        <span class="unit">—</span>
+      </div>
+      <label for="radius-slider">Rayon de la balle r</label>
+      <div class="row">
+        <input id="radius-slider" type="range" min="0.01" max="0.3" step="0.005">
+        <input id="radius-number" type="number" min="0.01" max="0.3" step="0.005">
+        <span class="unit">m</span>
+      </div>
+      <label for="count-slider">Nombre de balles</label>
+      <div class="row">
+        <input id="count-slider" type="range" min="1" max="200" step="1">
+        <input id="count-number" type="number" min="1" max="200" step="1">
+        <span class="unit"></span>
+      </div>
+      <label for="columns-slider">Colonnes de la grille</label>
+      <div class="row">
+        <input id="columns-slider" type="range" min="1" max="30" step="1">
+        <input id="columns-number" type="number" min="1" max="30" step="1">
+        <span class="unit"></span>
+      </div>
+      <label for="gap-slider">Espacement de la grille</label>
+      <div class="row">
+        <input id="gap-slider" type="range" min="0" max="0.3" step="0.005">
+        <input id="gap-number" type="number" min="0" max="0.3" step="0.005">
+        <span class="unit">m</span>
+      </div>
+      <label for="noise-slider">Bruit de placement η</label>
+      <div class="row">
+        <input id="noise-slider" type="range" min="0" max="0.01" step="0.0005">
+        <input id="noise-number" type="number" min="0" max="0.01" step="0.0005">
+        <span class="unit">m</span>
+      </div>
+      <label for="angle-slider">Angle du cadre</label>
+      <div class="row">
+        <input id="angle-slider" type="range" min="-180" max="180" step="1">
+        <input id="angle-number" type="number" min="-180" max="180" step="1">
+        <span class="unit">°</span>
+      </div>
+      <button id="open-button" class="wide-button" type="button"></button>
+      <label for="rope-length-slider">Longueur de la corde L</label>
+      <div class="row">
+        <input id="rope-length-slider" type="range" min="0.2" max="1.5" step="0.05">
+        <input id="rope-length-number" type="number" min="0.2" max="1.5" step="0.05">
+        <span class="unit">m</span>
+      </div>
+      <label for="swing-count-slider">Balancements avant les tours</label>
+      <div class="row">
+        <input id="swing-count-slider" type="range" min="1" max="10" step="1">
+        <input id="swing-count-number" type="number" min="1" max="10" step="1">
+        <span class="unit"></span>
+      </div>
+      <label for="turn-count-slider">Nombre de tours</label>
+      <div class="row">
+        <input id="turn-count-slider" type="range" min="1" max="5" step="1">
+        <input id="turn-count-number" type="number" min="1" max="5" step="1">
+        <span class="unit"></span>
+      </div>
+      <label for="top-ratio-slider">ω² R / g au sommet</label>
+      <div class="row">
+        <input id="top-ratio-slider" type="range" min="1" max="3" step="0.1">
+        <input id="top-ratio-number" type="number" min="1" max="3" step="0.1">
+        <span class="unit">—</span>
+      </div>
+      <button id="bucket-button" class="wide-button" type="button"></button>
+    </section>
+  </main>
+  <script src="calcul.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

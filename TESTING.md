@@ -169,7 +169,9 @@ following (⭐ marks the `@important` tests):
   update;
 - ⭐ play makes time advance, pause freezes it, and reset goes back to t = 0;
 - the timeline scrubber and the step buttons move through time;
-- the zoom buttons redraw the scene, and "fit" restores the view;
+- the view is fixed: the mouse wheel leaves the scene unchanged (PC only);
+- on tablets and PCs (from 700 × 540), the first view fills the screen, the
+  formulas start just below the fold and the text is not shrunk;
 - the FR → EN toggle translates the page and is remembered after a reload;
 - on touch screens, every button, slider and link is at least 24×24 px
   (WCAG 2.2);

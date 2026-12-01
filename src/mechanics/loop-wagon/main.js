@@ -17,12 +17,14 @@
  * parameters (loop shape, h ≤ 3R follows R, R, m, g), live formulas in the course notation
  * and one tabbed time graph (positions, speed, accelerations, normal force).
  * Classic script (works via file://); reads the globals of calcul.js,
- * canvas_draw.js and graph_plot.js.
+ * canvas_draw.js, scene_overlays.js and graph_plot.js.
  */
 (() => {
     const calc = globalThis.loop_wagon_calcul;
     const draw = globalThis.canvas_draw;
     const graph = globalThis.canvas_graph;
+    const overlay = globalThis.scene_overlays;
+    const { isDark, inkColor, syncCanvasSize } = overlay;
 
     const strings = {
         page_title: { fr: "Looping (wagon)", en: "Loop-the-loop (wagon)" },
@@ -142,11 +144,6 @@
     const COLUMN_GAP = 0.5;
     const BAND_MINIMUM = 190;
     const BOX_GAP = 8;
-    const UI_REFERENCE_WIDTH = 1100;
-    const UI_REFERENCE_HEIGHT = 560;
-    const UI_SCALE_MIN = 1;
-    const UI_SCALE_MAX = 1.8;
-    const NARROW_WIDTH = 640;
     const FORCE_LENGTH_RATIO = 0.9;
     const VELOCITY_LENGTH_RATIO = 0.8;
     const WAGON_LENGTH_RATIO = 0.42;
@@ -214,7 +211,7 @@
 
     /* font: canvas font scaled with the canvas size (ui_scale) */
     function font(size, style = "") {
-        return `${style} ${Math.round(size * ui_scale)}px system-ui, sans-serif`.trim();
+        return overlay.font(ui_scale, size, style);
     }
 
     /* px: a length in canvas pixels scaled with the canvas size */
@@ -229,23 +226,6 @@
             ...options,
             line_width: (options.line_width ?? 2.5) * ui_scale,
         });
-    }
-
-    /* isDark: current color scheme */
-    function isDark() {
-        return matchMedia("(prefers-color-scheme: dark)").matches;
-    }
-
-    /* inkColor: foreground color matching the light/dark scheme, for canvas strokes */
-    function inkColor() {
-        return isDark() ? "#e8ecf3" : "#1c2026";
-    }
-
-    /* runDuration: length of the run driving the clock */
-    function runDuration() {
-        /* Game mode hook — remove together with game.js */
-        const game_duration = typeof globalThis.loop_wagon_game_duration === "function" ? globalThis.loop_wagon_game_duration() : null;
-        return game_duration === null ? trajectory.duration : game_duration;
     }
 
     /* rebuild: rail, RK4 trajectory, vector scales and graph series for the current parameters */
@@ -274,16 +254,6 @@
         simulation_time = Math.min(simulation_time, trajectory.duration);
     }
 
-    /* syncCanvasSize: internal resolution of a canvas matched to its displayed size */
-    function syncCanvasSize(target) {
-        const width = Math.round(target.clientWidth);
-        const height = Math.round(target.clientHeight);
-        if (width > 0 && height > 0 && (target.width !== width || target.height !== height)) {
-            target.width = width;
-            target.height = height;
-        }
-    }
-
     /* sceneFrame: fixed frame in units of R, from just left of the ramp top to
        just right of the rail end; the overlay column starts right of the loop */
     function sceneFrame() {
@@ -304,7 +274,7 @@
     function sceneLayout() {
         const width = canvas.width;
         const height = canvas.height;
-        ui_scale = Math.min(Math.max(Math.min(width / UI_REFERENCE_WIDTH, height / UI_REFERENCE_HEIGHT), UI_SCALE_MIN), UI_SCALE_MAX);
+        ui_scale = overlay.uiScale(width, height);
         const gap = px(BOX_GAP);
         const frame = sceneFrame();
         const frame_width = frame.right - frame.left;
@@ -430,24 +400,6 @@
         });
     }
 
-    /* drawGround: floor at y = 0 with a soft fill below */
-    function drawGround(transform) {
-        const ground_y = transform.toScreenY(0);
-        context.save();
-        const gradient = context.createLinearGradient(0, ground_y, 0, canvas.height);
-        gradient.addColorStop(0, isDark() ? "rgba(140, 150, 165, 0.22)" : "rgba(120, 130, 145, 0.20)");
-        gradient.addColorStop(1, "rgba(120, 130, 145, 0.04)");
-        context.fillStyle = gradient;
-        context.fillRect(0, ground_y, canvas.width, canvas.height - ground_y);
-        context.strokeStyle = "rgba(120, 130, 145, 0.85)";
-        context.lineWidth = 2;
-        context.beginPath();
-        context.moveTo(0, ground_y);
-        context.lineTo(canvas.width, ground_y);
-        context.stroke();
-        context.restore();
-    }
-
     /* drawRampSupport: hatched structure under the ramp */
     function drawRampSupport(transform) {
         const first = ramp_points[0];
@@ -474,37 +426,7 @@
 
     /* drawDimension: vertical double arrow from y = 0 to a height, label rotated beside it */
     function drawDimension(transform, world_x, height, label, color, label_side) {
-        if (height <= 0) {
-            return;
-        }
-        const screen_x = transform.toScreenX(world_x);
-        const bottom = transform.toScreenY(0);
-        const top = transform.toScreenY(height);
-        context.save();
-        context.strokeStyle = color;
-        context.fillStyle = color;
-        context.lineWidth = 1.3;
-        context.beginPath();
-        context.moveTo(screen_x, bottom);
-        context.lineTo(screen_x, top);
-        context.moveTo(screen_x - 6, top);
-        context.lineTo(screen_x + 6, top);
-        context.stroke();
-        for (const [tip_y, direction] of [[top, 1], [bottom, -1]]) {
-            context.beginPath();
-            context.moveTo(screen_x, tip_y);
-            context.lineTo(screen_x - 4, tip_y + 7 * direction);
-            context.lineTo(screen_x + 4, tip_y + 7 * direction);
-            context.closePath();
-            context.fill();
-        }
-        context.translate(screen_x + 10 * label_side, (top + bottom) / 2);
-        context.rotate(-Math.PI / 2);
-        context.font = font(12, "italic bold");
-        context.textAlign = "center";
-        context.textBaseline = label_side < 0 ? "bottom" : "top";
-        context.fillText(label, 0, 0);
-        context.restore();
+        overlay.drawDimension(context, ui_scale, transform.toScreenX(world_x), transform.toScreenY(0), transform.toScreenY(height), label, color, label_side);
     }
 
     /* drawMinimumHeight: dashed h_min level (5R/2 or the clothoid's) across the scene */
@@ -741,28 +663,9 @@
         return { offset: 1.6 * wheel + 0.5 * body_height };
     }
 
-    /* panelBox: rounded translucent card drawn on the canvas, with a title */
-    function panelBox(box, title, ink) {
-        context.save();
-        context.fillStyle = isDark() ? "rgba(22, 27, 34, 0.9)" : "rgba(255, 255, 255, 0.9)";
-        context.strokeStyle = "rgba(120, 130, 145, 0.45)";
-        context.lineWidth = 1;
-        context.beginPath();
-        context.roundRect(box.x, box.y, box.width, box.height, px(8));
-        context.fill();
-        context.stroke();
-        context.fillStyle = ink;
-        context.font = font(11, "bold");
-        context.textAlign = "left";
-        context.textBaseline = "top";
-        context.fillText(title.toUpperCase(), box.x + px(9), box.y + px(7));
-        context.restore();
-    }
-
     /* drawFreeBodyBox: the wagon alone with the arrows ticked in the panel and
        their values (forces per unit mass × m; the velocity on its own scale) */
     function drawFreeBodyBox(box, ink, state) {
-        panelBox(box, strings.fbd_title[current_language], ink);
         const acceleration = accelerationVector(state);
         const net_per_mass = Math.hypot(acceleration.x, acceleration.y);
         const parts = componentVectors(state);
@@ -789,69 +692,32 @@
         if (shown.velocity) {
             lines.push({ content: `v = ${formatNumber(state.speed)} m/s`, color: ink });
         }
-        const line_height = px(13);
-        const side_text = box.width > 1.5 * box.height;
-        const area_width = side_text ? box.width * 0.5 : box.width;
-        const area_height = box.height - px(24) - (side_text ? px(6) : lines.length * line_height + px(8));
-        const center_x = box.x + area_width / 2;
-        const center_y = box.y + px(24) + area_height / 2;
         const largest = Math.max(parameters.gravity, state.normal_per_mass, net_per_mass);
-        const scale = 0.4 * Math.min(area_width, area_height) / largest;
-        const velocity_scale = 0.4 * Math.min(area_width, area_height) / max_speed;
-        drawVectors(center_x, center_y, state, scale, velocity_scale, ink);
-        context.save();
-        context.fillStyle = "#f9a825";
-        context.strokeStyle = "#8d5b00";
-        context.beginPath();
-        context.arc(center_x, center_y, px(6), 0, 2 * Math.PI);
-        context.fill();
-        context.stroke();
-        context.font = font(11);
-        context.textAlign = side_text ? "left" : "center";
-        context.textBaseline = "top";
-        const text_x = side_text ? box.x + area_width : center_x;
-        const lines_y = side_text ? box.y + box.height / 2 - lines.length * line_height / 2 : box.y + box.height - lines.length * line_height - px(6);
-        lines.forEach((line, k) => {
-            context.fillStyle = line.color;
-            context.fillText(line.content, text_x, lines_y + line_height * k, box.width - px(side_text ? 6 : 8) - (side_text ? area_width : 0));
+        overlay.drawFreeBodyCard(context, ui_scale, box, {
+            title: strings.fbd_title[current_language],
+            lines,
+            ink,
+            body_color: "#f9a825",
+            body_stroke: "#8d5b00",
+            drawArrows: (center_x, center_y, length) => drawVectors(center_x, center_y, state, length / largest, length / max_speed, ink),
         });
-        context.restore();
     }
 
     /* drawEnergyBox: bars of E_c, E_p and E_m (scale: E_m = m g h) */
     function drawEnergyBox(box, ink, state) {
-        panelBox(box, strings.energy_title[current_language], ink);
         const energy = calc.energies(parameters.mass, parameters.gravity, state);
         const reference = Math.max(energy.mechanical, 1e-9);
-        const bars = [
-            { label: "E_c", value: energy.kinetic, color: KINETIC_COLOR },
-            { label: "E_p", value: energy.potential, color: POTENTIAL_COLOR },
-            { label: "E_m", value: energy.mechanical, color: MECHANICAL_COLOR },
-        ];
-        const top = box.y + px(28);
-        const bottom = box.y + box.height - px(34);
-        const slot = (box.width - px(16)) / bars.length;
-        context.save();
-        context.font = font(10);
-        context.textAlign = "center";
-        bars.forEach((bar, k) => {
-            const center_x = box.x + px(8) + slot * (k + 0.5);
-            const bar_height = Math.max(bar.value, 0) / reference * (bottom - top);
-            context.fillStyle = bar.color;
-            context.fillRect(center_x - 0.3 * slot, bottom - bar_height, 0.6 * slot, bar_height);
-            context.fillStyle = ink;
-            context.textBaseline = "top";
-            context.font = font(11, "bold");
-            context.fillText(bar.label, center_x, bottom + px(3));
-            context.font = font(slot < px(60) ? 9 : 10);
-            context.fillText(formatEnergy(bar.value, reference), center_x, bottom + px(17), slot - 2);
+        overlay.drawEnergyCard(context, ui_scale, box, {
+            title: strings.energy_title[current_language],
+            bars: [
+                { label: "E_c", value: energy.kinetic, color: KINETIC_COLOR },
+                { label: "E_p", value: energy.potential, color: POTENTIAL_COLOR },
+                { label: "E_m", value: energy.mechanical, color: MECHANICAL_COLOR },
+            ],
+            reference,
+            format: (value) => formatEnergy(value, reference),
+            ink,
         });
-        context.strokeStyle = "rgba(120, 130, 145, 0.6)";
-        context.beginPath();
-        context.moveTo(box.x + px(8), bottom + 0.5);
-        context.lineTo(box.x + box.width - px(8), bottom + 0.5);
-        context.stroke();
-        context.restore();
     }
 
     /* drawLegend: vector color convention in the floor band, bottom left */
@@ -866,27 +732,11 @@
         if (shown.weight_parts || shown.acceleration_parts) {
             items.push({ key: "legend_parts", color: shown.weight_parts ? WEIGHT_COLOR : ink, dash: [5, 4], width: 1.6 });
         }
-        context.save();
-        context.font = font(11);
-        context.textBaseline = "middle";
-        context.textAlign = "left";
-        let x = px(10);
-        const y = canvas.height - px(11);
-        for (const item of items) {
-            context.strokeStyle = item.color;
-            context.lineWidth = px(item.width);
-            context.setLineDash(item.dash);
-            context.beginPath();
-            context.moveTo(x, y);
-            context.lineTo(x + px(20), y);
-            context.stroke();
-            context.setLineDash([]);
-            context.fillStyle = ink;
-            const label = canvas.width < px(700) ? strings[item.key][current_language].split(" ").pop() : strings[item.key][current_language];
-            context.fillText(label, x + px(25), y);
-            x += px(25) + context.measureText(label).width + px(14);
-        }
-        context.restore();
+        overlay.drawLegend(context, ui_scale, items.map((item) => ({
+            ...item,
+            label: strings[item.key][current_language],
+            short_label: strings[item.key][current_language].split(" ").pop(),
+        })), ink);
     }
 
     /* drawScene: whole scene for the sample at the current time */
@@ -898,7 +748,7 @@
 
         context.clearRect(0, 0, canvas.width, canvas.height);
         draw.drawGrid(context, transform.toScreenX, transform.toScreenY, transform.bounds, { font: font(11) });
-        drawGround(transform);
+        overlay.drawGround(context, transform.toScreenY(0));
         drawRampSupport(transform);
         drawDimension(transform, track.ramp_top_x - 0.25 * radius, track.start_height, `h = ${formatNumber(track.start_height)} m`, ink, -1);
         drawDimension(transform, track.loop_extent + 0.25 * radius, track.loop_height, `H = 2R = ${formatNumber(track.loop_height)} m`, ink, 1);
@@ -1068,13 +918,9 @@
     /* render: draw the scene and the graph, refresh time display, timeline and formulas */
     function render() {
         syncCanvasSize(canvas);
-        const time = Math.min(simulation_time, runDuration());
+        const time = Math.min(simulation_time, trajectory.duration);
         document.getElementById("time_display").textContent = `t = ${formatNumber(time)} s`;
         document.getElementById("timeline").value = time;
-        /* Game mode hook — remove together with game.js */
-        if (typeof globalThis.loop_wagon_game_overlay === "function" && globalThis.loop_wagon_game_overlay(context, { time, playing: is_playing })) {
-            return;
-        }
         const state = drawScene(time);
         updateFormulas(state);
         drawGraph(time);
@@ -1087,8 +933,8 @@
             if (last_frame_timestamp !== null) {
                 const delta_seconds = Math.min((timestamp - last_frame_timestamp) / 1000, 0.05);
                 simulation_time += delta_seconds * playback_speed;
-                if (simulation_time >= runDuration()) {
-                    simulation_time = runDuration();
+                if (simulation_time >= trajectory.duration) {
+                    simulation_time = trajectory.duration;
                     setPlaying(false);
                     rewind_timestamp = timestamp + END_HOLD_MILLISECONDS;
                 }
@@ -1117,7 +963,7 @@
     /* stepTime: shift simulation time by a signed amount, clamped to the run */
     function stepTime(delta_seconds) {
         rewind_timestamp = null;
-        simulation_time = Math.min(Math.max(simulation_time + delta_seconds, 0), runDuration());
+        simulation_time = Math.min(Math.max(simulation_time + delta_seconds, 0), trajectory.duration);
     }
 
     /* buildShapeRow: segmented circle / clothoid selector */
@@ -1310,7 +1156,7 @@
         buildSpeedButtons();
         buildGraphTabs();
         document.getElementById("play_pause_button").addEventListener("click", () => {
-            if (!is_playing && simulation_time >= runDuration()) {
+            if (!is_playing && simulation_time >= trajectory.duration) {
                 simulation_time = 0;
             }
             setPlaying(!is_playing);

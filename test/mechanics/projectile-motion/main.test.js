@@ -2,6 +2,7 @@
  * main.test.js — Unit tests for the projectile-motion kinematics (calcul.js).
  * Every expected value is computed analytically from the closed-form equations,
  * using simple numbers (g = 10, angles of 30/45/60/90°) so results are exact.
+ * Also covers energies() (hand-computed values, degenerate cases, conservation).
  */
 
 import { test } from "node:test";
@@ -19,6 +20,7 @@ const {
     horizontalRange,
     weightForce,
     speedMagnitude,
+    energies,
 } = globalThis.projectile_calcul;
 
 const EPSILON = 1e-9;
@@ -110,4 +112,37 @@ test("weightForce equals m·g", () => {
 test("speedMagnitude is the Euclidean norm of the velocity components", () => {
     assertClose(speedMagnitude(3, 4), 5, "3-4-5 triangle");
     assertClose(speedMagnitude(0, -7), 7, "sign-independent");
+});
+
+test("energies returns hand-computed kinetic, potential and mechanical energy", () => {
+    const result = energies(2, 10, 5, 4);
+    assertClose(result.kinetic, 16, "E_c = 2×4²/2");
+    assertClose(result.potential, 100, "E_p = 2×10×5");
+    assertClose(result.mechanical, 116, "E_m");
+});
+
+test("energies handles degenerate cases", () => {
+    const at_rest = energies(2, 10, 5, 0);
+    assertClose(at_rest.kinetic, 0, "speed 0: E_c");
+    assertClose(at_rest.mechanical, 100, "speed 0: E_m = E_p");
+    const on_ground = energies(2, 10, 0, 4);
+    assertClose(on_ground.potential, 0, "height 0: E_p");
+    assertClose(on_ground.mechanical, 16, "height 0: E_m = E_c");
+    assertClose(energies(2, 10, 0, 0).mechanical, 0, "height 0 and speed 0");
+});
+
+test("energies: mechanical energy is constant along a flight", () => {
+    const mass = 1.5;
+    const gravity = 9.81;
+    for (const [height, speed, angle_deg] of [[0, 20, 45], [10, 15, -30], [3, 0, 0], [2, 12, 90], [5, 8, -90]]) {
+        const angle = degToRad(angle_deg);
+        const total_time = flightTime(height, speed, angle, gravity);
+        const reference = energies(mass, gravity, height, speed).mechanical;
+        for (let i = 0; i <= 20; i++) {
+            const time = total_time * i / 20;
+            const speed_now = speedMagnitude(velocityX(speed, angle), velocityY(speed, angle, gravity, time));
+            const result = energies(mass, gravity, positionY(height, speed, angle, gravity, time), speed_now);
+            assertClose(result.mechanical, reference, `h0=${height}, v0=${speed}, theta=${angle_deg}°, t=${time}`);
+        }
+    }
 });

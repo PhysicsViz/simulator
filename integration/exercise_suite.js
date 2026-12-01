@@ -4,8 +4,9 @@
  * describeExercisePage() with the few page-specific facts (which parameter to
  * change, which formula must react); the suite then checks loading over
  * file://, responsive layout, canvas sizing and rendering, parameter/formula
- * synchronization, transport, camera (skipped for fixed-view pages), language toggle, touch-target sizes and
- * the optional game mode.
+ * synchronization, transport, the fixed view (the wheel leaves the scene
+ * unchanged), the one-screen layout on tablets and desktops,
+ * language toggle, touch-target sizes and the optional game mode.
  */
 import { test, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
@@ -54,18 +55,6 @@ function nextFrames(page, count = 3) {
         const tick = () => (--remaining <= 0 ? resolve() : requestAnimationFrame(tick));
         requestAnimationFrame(tick);
     }), count);
-}
-
-/* canvasSignature: cheap fingerprint of the canvas pixels, to detect redraws */
-function canvasSignature(page, selector) {
-    return page.locator(selector).evaluate((canvas) => {
-        const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
-        let hash = 0;
-        for (let i = 0; i < pixels.length; i += 97) {
-            hash = (hash * 31 + pixels[i]) | 0;
-        }
-        return hash;
-    });
 }
 
 /* distinctColorCount: number of distinct sampled colors (1 means a blank canvas) */
@@ -180,16 +169,36 @@ export function describeExercisePage({ page_path, parameter_key, parameter_value
             await expect(time_display).toHaveText(scrubbed_text);
         });
 
-        test("camera buttons redraw the scene", async ({ page, hasTouch }) => {
-            test.skip(await page.locator("#zoom_in_button").count() === 0, "exercise with a fixed view");
-            await page.locator("#simulation_canvas").scrollIntoViewIfNeeded();
-            const before = await canvasSignature(page, "#simulation_canvas");
-            await press(page.locator("#zoom_in_button"), hasTouch);
-            await nextFrames(page);
-            expect(await canvasSignature(page, "#simulation_canvas")).not.toBe(before);
-            await press(page.locator("#zoom_fit_button"), hasTouch);
-            await nextFrames(page);
-            expect(await canvasSignature(page, "#simulation_canvas")).toBe(before);
+
+        test("fixed view: the wheel leaves the scene unchanged", async ({ page, isMobile }) => {
+            test.skip(isMobile, "wheel input is desktop-only");
+            const canvas = page.locator("#simulation_canvas");
+            const signature = () => canvas.evaluate((element) => element.toDataURL().length);
+            const before = await signature();
+            await canvas.hover();
+            await page.mouse.wheel(0, -400);
+            await page.waitForTimeout(100);
+            expect(await signature()).toBe(before);
+        });
+
+        test("one-screen mode: first view fills the viewport, formulas just below the fold, text not shrunk", async ({ page }) => {
+            const viewport = page.viewportSize();
+            test.skip(viewport.width < 700 || viewport.height < 540, "one-screen layout from 700 × 540");
+            test.skip(await page.locator(".first-view").count() === 0, "page without a one-screen layout");
+            const boxes = await page.evaluate(() => Object.fromEntries(
+                [".app-bar", ".first-view", ".formula-panel", ".side", "#simulation_canvas", "#graph_canvas"].map((selector) => {
+                    const box = document.querySelector(selector).getBoundingClientRect();
+                    return [selector, { top: box.top, bottom: box.bottom, height: box.height }];
+                }),
+            ));
+            const font_size = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".exercise-page")).fontSize));
+            expect(boxes[".first-view"].height, "first view = viewport").toBeCloseTo(viewport.height, 0);
+            expect(boxes[".side"].bottom, "side column inside the first view").toBeLessThanOrEqual(viewport.height + 1);
+            expect(boxes[".formula-panel"].top, "formulas below the fold").toBeGreaterThanOrEqual(viewport.height - 1);
+            expect(boxes[".formula-panel"].top, "formulas right after the fold").toBeLessThanOrEqual(viewport.height + 40);
+            expect(font_size, "text not shrunk").toBeGreaterThanOrEqual(16);
+            expect(boxes["#simulation_canvas"].height, "scene height").toBeGreaterThanOrEqual(0.4 * (viewport.height - boxes[".app-bar"].height));
+            expect(boxes["#graph_canvas"].height, "graph height").toBeGreaterThanOrEqual(50);
         });
 
         test("language toggle translates the page and persists across reloads", async ({ page, hasTouch }) => {

@@ -24,8 +24,8 @@ test.describe("index.html", () => {
             const card = page.locator("a.card").nth(i);
             await card.scrollIntoViewIfNeeded();
             await press(card, hasTouch);
-            await expect(page).toHaveURL(/index\.html$/);
-            await expect(page.locator("#simulation_canvas")).toBeVisible();
+            await expect(page).toHaveURL(/index\.html(#\d+)?$/);
+            await expect(page.locator("#simulation_canvas, #scene, #step_frame").first()).toBeVisible();
             await page.goBack();
         }
         expect(page_errors).toEqual([]);

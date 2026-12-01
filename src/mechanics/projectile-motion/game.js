@@ -135,7 +135,6 @@
         clampInitialHeight();
         updatePanel();
         document.getElementById("reset_button").click();
-        document.getElementById("zoom_fit_button").click();
     }
 
     /* updatePanel: refresh tabs, header and every stat card */
@@ -192,7 +191,6 @@
         clampInitialHeight();
         updatePanel();
         document.getElementById("reset_button").click();
-        document.getElementById("zoom_fit_button").click();
     }
 
     /* createCard: one stat card matching the formula-card presentation */
@@ -253,7 +251,7 @@
         }
 
         panel.append(head, grid);
-        document.querySelector(".layout").after(panel);
+        document.querySelector(".formula-page").prepend(panel);
 
         panel_elements = { panel, title, hint, new_target_button, tab_simulation, tab_game, cards };
     }

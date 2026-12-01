@@ -11,7 +11,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "../../../src/mechanics/loop-wagon/calcul.js";
-import "../../../src/mechanics/loop-the-loop/calcul.js";
 
 const {
     RAMP_ANGLE,
@@ -31,7 +30,6 @@ const {
     clothoidParameter,
     heightAngle,
 } = globalThis.loop_wagon_calcul;
-const reference = globalThis.loop_calcul;
 
 const GRAVITY = 9.81;
 
@@ -412,15 +410,12 @@ test("clothoid loop_extent is the largest |x| of the loop body above R/2", () =>
     assert.ok(track.loop_extent > 0.5 * radius);
 });
 
-test("clothoid h_min ≈ 2.3166 R, matches the independent loop-the-loop module and scales with R", () => {
+test("clothoid h_min ≈ 2.3166 R, is the critical value of y − r cos(φ)/2 and scales with R", () => {
     for (const radius of [0.5, 1, 2, 3.7]) {
         const track = buildTrack(radius, 2 * radius, "clothoid");
         assertClose(track.minimum_height / radius, 2.3166, 5e-4, `h_min / R at R = ${radius}`);
         assert.equal(track.minimum_height, track.critical.height);
-        const other = reference.minimumHeight(reference.buildTrack("clothoid", radius, 2 * radius));
-        assertClose(track.minimum_height, other.height, 1e-4 * radius, `against loop-the-loop at R = ${radius}`);
-        assertClose(track.critical.y, other.y, 2e-3 * radius, "critical y");
-        assertClose(track.critical.radius, other.radius, 2e-3 * radius, "critical radius");
+        assertClose(track.critical.y - track.critical.radius * Math.cos(track.critical.phi) / 2, track.minimum_height, 1e-9, "h_min = y − r cos(φ)/2 at the critical point");
         const point = pointAt(track, track.critical.s);
         assertClose(point.y, track.critical.y, 1e-9, "critical point lies on the rail");
         assertClose(point.phi, track.critical.phi, 1e-12, "critical phi");
