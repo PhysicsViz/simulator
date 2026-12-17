@@ -1,0 +1,289 @@
+<!doctype html>
+<!--
+  index.html — TEMPORARY step viewer for the bucket simulation: shows each
+  successive version under src/bucket/simple/ in an iframe, with a short
+  description, previous/next navigation (buttons, step dots, arrow keys) and
+  the current step kept in the URL hash. Delete this folder and its home-page
+  block once the water-bucket exercise is final.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Seau qui tourne — étapes de création</title>
+    <link rel="stylesheet" href="../../../styles.css">
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        margin: 0;
+      }
+
+      .viewer {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        padding: 14px 18px 18px;
+      }
+
+      .step-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+
+      .step-bar .step-text {
+        flex: 1 1 320px;
+        min-width: 0;
+      }
+
+      .step-bar h1 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .step-bar p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .step-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .step-counter {
+        min-width: 4.5em;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .step-dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .step-dots button {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 0.8rem;
+      }
+
+      .step-dots button[aria-current="step"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+      }
+
+      .open-link {
+        color: var(--accent);
+        font-size: 0.88rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .frame-wrap {
+        flex: 1;
+        min-height: 360px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+
+      .frame-wrap iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-bar">
+      <a class="brand" href="../../../index.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 20 Q 12 -6 21 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="16.7" cy="12.5" r="2.4" fill="currentColor"/>
+        </svg>
+        Physics Simulator
+      </a>
+      <span class="crumb" data-i18n="crumb"></span>
+      <span class="spacer"></span>
+      <button id="language_toggle" type="button">EN</button>
+    </header>
+
+    <main class="viewer">
+      <section class="step-bar">
+        <div class="step-nav">
+          <button id="previous_button" type="button" data-i18n-label="previous">◀</button>
+          <span class="step-counter" id="step_counter"></span>
+          <button id="next_button" type="button" data-i18n-label="next">▶</button>
+        </div>
+        <div class="step-text">
+          <h1 id="step_title"></h1>
+          <p id="step_description"></p>
+        </div>
+        <div class="step-dots" id="step_dots"></div>
+        <a class="open-link" id="open_link" target="_blank" rel="noopener" data-i18n="open_alone"></a>
+      </section>
+      <div class="frame-wrap">
+        <iframe id="step_frame" title="Simulation"></iframe>
+      </div>
+    </main>
+
+    <script>
+      /* Step viewer: navigate the successive bucket-simulation versions, FR/EN toggle shared with the site. */
+      (() => {
+          const strings = {
+              crumb: { fr: "Seau qui tourne — étapes de création", en: "Swinging bucket — build steps" },
+              open_alone: { fr: "Ouvrir seule ↗", en: "Open alone ↗" },
+              previous: { fr: "Étape précédente", en: "Previous step" },
+              next: { fr: "Étape suivante", en: "Next step" },
+              step: { fr: "Étape", en: "Step" },
+          };
+
+          const steps = [
+              {
+                  title: { fr: "Une barre qui tourne", en: "A rotating bar" },
+                  description: {
+                      fr: "Une barre de longueur L_b tourne dans un plan vertical autour d'un pivot fixe, à la vitesse angulaire imposée ω_c. Le moteur ne change pas ω d'un coup : |dω/dt| ≤ α_max, donc la barre démarre en douceur. Pure cinématique : le moteur fournit le couple nécessaire.",
+                      en: "A bar of length L_b turns in a vertical plane about a fixed pivot at the imposed angular velocity ω_c. The motor does not change ω at once: |dω/dt| ≤ α_max, so the bar starts smoothly. Pure kinematics: the motor supplies the torque required.",
+                  },
+              },
+              {
+                  title: { fr: "La corde accrochée au bout", en: "The rope hooked at the end" },
+                  description: {
+                      fr: "La corde finale de la progression « corde » (inextensible, raide au pliage, avec hitbox, calcul stable de l'étape 5) est accrochée au bout de la barre par une articulation libre. Le bout de la barre impose la position du premier nœud ; la corde ne heurte pas la barre.",
+                      en: "The final rope of the rope progression (inextensible, bending-stiff, with a hitbox, stable computation of step 5) hangs from the tip of the bar through a free hinge. The bar tip imposes the position of the first node; the rope does not hit the bar.",
+                  },
+              },
+              {
+                  title: { fr: "Le seau d'eau", en: "The bucket of water" },
+                  description: {
+                      fr: "Un seau ouvert pend au bout de la corde par son anse (articulation libre) ; anse et seau forment un segment rigide jusqu'au centre du seau, où toute sa masse M (seau et eau) est concentrée. L'eau est faite de billes (comme dans la progression fluide) que les parois du seau entraînent ; elle n'agit pas en retour sur le seau. La condition classique ω² r ≥ g (r : rayon du chemin de l'eau, environ 1,7 m ici, donc ω ≳ 2,4 rad/s) ne garde l'eau dedans que si le seau tourne d'un bloc avec la barre. Or, sans frottement, le seau continue à se balancer autour de la barre : à vitesse modérée, de l'eau peut encore s'échapper en haut.",
+                      en: "An open bucket hangs from the end of the rope by its handle (free hinge); handle and bucket form one rigid segment to the centre of the bucket, where its whole mass M (bucket and water) is lumped. The water is made of balls (as in the fluid progression) driven by the bucket walls; it does not act back on the bucket. The classic condition ω² r ≥ g (r: radius of the water's path, about 1.7 m here, so ω ≳ 2.4 rad/s) keeps the water in only if the bucket turns as one block with the bar. Without friction, the bucket keeps swinging around the bar: at moderate speed some water can still escape at the top.",
+                  },
+              },
+          ];
+
+          const frame = document.getElementById("step_frame");
+          const dots_container = document.getElementById("step_dots");
+          const previous_button = document.getElementById("previous_button");
+          const next_button = document.getElementById("next_button");
+          const open_link = document.getElementById("open_link");
+
+          let current_language = localStorage.getItem("simulator_language") || "fr";
+          let current_index = -1;
+
+          /* stepUrl: relative URL of one version's page (explicit index.html so file:// works) */
+          function stepUrl(index) {
+              return `../simple/bucket-simulation_${index + 1}/index.html`;
+          }
+
+          /* clampIndex: read a 1-based step number and return a valid 0-based index */
+          function clampIndex(step_number) {
+              const parsed = Number.parseInt(step_number, 10);
+              if (!Number.isFinite(parsed)) {
+                  return 0;
+              }
+              return Math.min(Math.max(parsed, 1), steps.length) - 1;
+          }
+
+          /* renderText: refresh every language-dependent text for the current step */
+          function renderText() {
+              const step = steps[current_index];
+              document.getElementById("step_counter").textContent = `${strings.step[current_language]} ${current_index + 1} / ${steps.length}`;
+              document.getElementById("step_title").textContent = step.title[current_language];
+              document.getElementById("step_description").textContent = step.description[current_language];
+              frame.title = step.title[current_language];
+              for (const button of dots_container.children) {
+                  const index = Number(button.dataset.index);
+                  button.title = steps[index].title[current_language];
+              }
+          }
+
+          /* showStep: load one version and sync navigation state */
+          function showStep(index) {
+              if (index === current_index) {
+                  return;
+              }
+              current_index = index;
+              frame.src = stepUrl(index);
+              open_link.href = stepUrl(index);
+              previous_button.disabled = index === 0;
+              next_button.disabled = index === steps.length - 1;
+              for (const button of dots_container.children) {
+                  if (Number(button.dataset.index) === index) {
+                      button.setAttribute("aria-current", "step");
+                  } else {
+                      button.removeAttribute("aria-current");
+                  }
+              }
+              history.replaceState(null, "", `#${index + 1}`);
+              renderText();
+          }
+
+          /* applyLanguage: swap static texts, aria labels, and persist the choice */
+          function applyLanguage(language) {
+              current_language = language;
+              localStorage.setItem("simulator_language", language);
+              document.documentElement.lang = language;
+              for (const element of document.querySelectorAll("[data-i18n]")) {
+                  element.textContent = strings[element.dataset.i18n][language];
+              }
+              for (const element of document.querySelectorAll("[data-i18n-label]")) {
+                  element.setAttribute("aria-label", strings[element.dataset.i18nLabel][language]);
+              }
+              document.getElementById("language_toggle").textContent = language === "fr" ? "EN" : "FR";
+              renderText();
+          }
+
+          steps.forEach((step, index) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = String(index + 1);
+              button.dataset.index = String(index);
+              button.addEventListener("click", () => showStep(index));
+              dots_container.append(button);
+          });
+
+          previous_button.addEventListener("click", () => showStep(Math.max(current_index - 1, 0)));
+          next_button.addEventListener("click", () => showStep(Math.min(current_index + 1, steps.length - 1)));
+          document.addEventListener("keydown", (event) => {
+              if (event.target instanceof HTMLInputElement) {
+                  return;
+              }
+              if (event.key === "ArrowLeft") {
+                  showStep(Math.max(current_index - 1, 0));
+              } else if (event.key === "ArrowRight") {
+                  showStep(Math.min(current_index + 1, steps.length - 1));
+              }
+          });
+          window.addEventListener("hashchange", () => showStep(clampIndex(location.hash.slice(1))));
+          document.getElementById("language_toggle").addEventListener("click", () => {
+              applyLanguage(current_language === "fr" ? "en" : "fr");
+          });
+
+          showStep(clampIndex(location.hash.slice(1)));
+          applyLanguage(current_language);
+      })();
+    </script>
+  </body>
+</html>
