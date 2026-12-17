@@ -188,6 +188,13 @@
                       en: "Same scene, but the bar starts gently: ω(t) = ω_c s(t / T_d), with s(x) = 3 x² − 2 x³, without a jump of the angular acceleration at the beginning or the end of the start (x = t / T_d, then s = 1). After n_t turns at ω_c, the scene restarts from rest with a full bucket. Limit: this start does not calm the bucket. While ω is small the bucket hangs under the bar, then it locks onto it swinging by almost 180°, and nothing damps that swing. Every setting of the rope and of the bucket is gathered in the panel; each change restarts the scene.",
                   },
               },
+              {
+                  title: { fr: "Balancer avant de lancer", en: "Swing before launching" },
+                  description: {
+                      fr: "La barre est pilotée comme une main qui sent le seau : elle suit l'angle du seau vu du pivot, avec une légère avance dans le sens de son mouvement, de sorte que la corde le tire vers l'avant. D'abord n_s balancements de plus en plus amples (jusqu'à 60°), puis un lancement qui fait passer le seau par-dessus le pivot dans le sens de ω_c, assez vite pour que la corde reste tendue en haut, puis la rotation à ω_c. La barre suit encore un peu le seau, ce qui amortit son balancement. Ça marche si L_b ω_c² dépasse nettement g, si le seau est bien plus lourd que la corde et si la corde n'a pas à peu près la longueur de la barre.",
+                      en: "The bar is steered like a hand that feels the bucket: it follows the angle of the bucket seen from the pivot, slightly ahead in the direction of its motion, so that the rope pulls it forward. First n_s swings of growing amplitude (up to 60°), then a launch that takes the bucket over the pivot in the direction of ω_c, fast enough for the rope to stay taut at the top, then the turns at ω_c. The bar still follows the bucket a little, which damps its swing. It works if L_b ω_c² is well above g, if the bucket is much heavier than the rope and if the rope is not about as long as the bar.",
+                  },
+              },
           ];
 
           const frame = document.getElementById("step_frame");
