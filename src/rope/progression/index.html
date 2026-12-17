@@ -1,0 +1,303 @@
+<!doctype html>
+<!--
+  index.html — TEMPORARY step viewer for the rope simulation: shows each
+  successive version under src/rope/simple/ in an iframe, with a short
+  description, previous/next navigation (buttons, step dots, arrow keys) and
+  the current step kept in the URL hash. Delete this folder and its home-page
+  block once the rope exercise is final.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Corde — étapes de création</title>
+    <link rel="stylesheet" href="../../../styles.css">
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        margin: 0;
+      }
+
+      .viewer {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 0;
+        padding: 14px 18px 18px;
+      }
+
+      .step-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+
+      .step-bar .step-text {
+        flex: 1 1 320px;
+        min-width: 0;
+      }
+
+      .step-bar h1 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .step-bar p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .step-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .step-counter {
+        min-width: 4.5em;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .step-dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .step-dots button {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 0.8rem;
+      }
+
+      .step-dots button[aria-current="step"] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-contrast);
+      }
+
+      .open-link {
+        color: var(--accent);
+        font-size: 0.88rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .frame-wrap {
+        flex: 1;
+        min-height: 360px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+
+      .frame-wrap iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app-bar">
+      <a class="brand" href="../../../index.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 20 Q 12 -6 21 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="16.7" cy="12.5" r="2.4" fill="currentColor"/>
+        </svg>
+        Physics Simulator
+      </a>
+      <span class="crumb" data-i18n="crumb"></span>
+      <span class="spacer"></span>
+      <button id="language_toggle" type="button">EN</button>
+    </header>
+
+    <main class="viewer">
+      <section class="step-bar">
+        <div class="step-nav">
+          <button id="previous_button" type="button" data-i18n-label="previous">◀</button>
+          <span class="step-counter" id="step_counter"></span>
+          <button id="next_button" type="button" data-i18n-label="next">▶</button>
+        </div>
+        <div class="step-text">
+          <h1 id="step_title"></h1>
+          <p id="step_description"></p>
+        </div>
+        <div class="step-dots" id="step_dots"></div>
+        <a class="open-link" id="open_link" target="_blank" rel="noopener" data-i18n="open_alone"></a>
+      </section>
+      <div class="frame-wrap">
+        <iframe id="step_frame" title="Simulation"></iframe>
+      </div>
+    </main>
+
+    <script>
+      /* Step viewer: navigate the successive rope-simulation versions, FR/EN toggle shared with the site. */
+      (() => {
+          const strings = {
+              crumb: { fr: "Corde — étapes de création", en: "Rope — build steps" },
+              open_alone: { fr: "Ouvrir seule ↗", en: "Open alone ↗" },
+              previous: { fr: "Étape précédente", en: "Previous step" },
+              next: { fr: "Étape suivante", en: "Next step" },
+              step: { fr: "Étape", en: "Step" },
+          };
+
+          const steps = [
+              {
+                  title: { fr: "Une barre qui tombe", en: "A falling bar" },
+                  description: {
+                      fr: "Une barre rigide homogène de longueur L, articulée sans frottement à son extrémité supérieure, lâchée au repos à l'horizontale : I = m L²/3, donc α = −(3 g / (2 L)) sin(θ). Euler semi-implicite à pas fixe Δt = 1/120 s. Commandes : lecture/pause, pas suivant, g.",
+                      en: "A rigid uniform bar of length L, hinged without friction at its upper end, released at rest from the horizontal: I = m L²/3, hence α = −(3 g / (2 L)) sin(θ). Fixed-step semi-implicit Euler, Δt = 1/120 s. Controls: play/pause, single step, g.",
+                  },
+              },
+              {
+                  title: { fr: "Une barre en plusieurs sections", en: "A bar in several sections" },
+                  description: {
+                      fr: "La barre est coupée en N sections rigides reliées par des articulations libres ; la masse de chaque section est répartie sur ses deux extrémités. À chaque sous-pas, les nœuds tombent puis leurs positions sont corrigées jusqu'à ce que chaque section retrouve la longueur L/N.",
+                      en: "The bar is cut into N rigid sections joined by free hinges; each section's mass is split between its two ends. At each substep the nodes fall, then their positions are corrected until every section is back to length L/N.",
+                  },
+              },
+              {
+                  title: { fr: "Une corde raide au pliage", en: "A rope that resists bending" },
+                  description: {
+                      fr: "La corde reste inextensible, mais chaque articulation résiste au pliage : un ressort de torsion κ = B N / L (B : raideur de pliage, N·m²) stocke U = κ φ² / 2, où φ est l'angle entre deux sections. Chaque section a une hitbox (capsule de rayon r) : la corde ne peut plus se traverser. Le calcul (RATTLE) garde les longueurs exactes et conserve l'énergie ; seuls les contacts de la hitbox, parfaitement inélastiques, en dissipent.",
+                      en: "The rope stays inextensible, but every joint resists bending: a torsion spring κ = B N / L (B: bending stiffness, N·m²) stores U = κ φ² / 2, where φ is the angle between two sections. Every section has a hitbox (capsule of radius r): the rope can no longer pass through itself. The computation (RATTLE) keeps the lengths exact and conserves energy; only the hitbox contacts, perfectly inelastic, dissipate some.",
+                  },
+              },
+              {
+                  title: { fr: "Un poids accroché au bout", en: "A weight hung at the end" },
+                  description: {
+                      fr: "Une masse ponctuelle M, avec sa propre hitbox (disque de rayon R), est accrochée au bout de la corde. Problème : rien n'amortit les secousses des sections légères autour du poids, qui fouettent dans tous les sens sans jamais se calmer. Et quand la corde se tend d'un coup sous un poids lourd, la tension décuple pendant un sous-pas : la remise aux longueurs exactes ne converge plus et la simulation diverge (poids lourd, beaucoup de sections, faible raideur B).",
+                      en: "A point mass M, with its own hitbox (disc of radius R), hangs from the end of the rope. Problem: nothing damps the jerks of the light sections around the weight, which keep whipping in every direction. And when the rope snaps taut under a heavy weight, the tension grows tenfold within one substep: bringing the sections back to their exact lengths no longer converges and the simulation blows up (heavy weight, many sections, low stiffness B).",
+                  },
+              },
+              {
+                  title: { fr: "Correction : vitesse déduite du déplacement", en: "Fix: velocity from displacement" },
+                  description: {
+                      fr: "Même scène, autre calcul : à chaque sous-pas, les nœuds bougent, sont ramenés sur les longueurs exactes, puis la vitesse est déduite du déplacement, v = Δx / Δt, au lieu d'être corrigée séparément comme dans RATTLE. Ce calcul reste stable quel que soit M et dissipe un peu d'énergie : les secousses des sections s'éteignent en quelques secondes, le balancement s'amortit lentement.",
+                      en: "Same scene, different computation: at each substep the nodes move, are brought back to exact lengths, then the velocity is deduced from the displacement, v = Δx / Δt, instead of being corrected separately as in RATTLE. This computation stays stable whatever M and dissipates some energy: the section jerks die out within seconds, the swing decays slowly.",
+                  },
+              },
+          ];
+
+          const frame = document.getElementById("step_frame");
+          const dots_container = document.getElementById("step_dots");
+          const previous_button = document.getElementById("previous_button");
+          const next_button = document.getElementById("next_button");
+          const open_link = document.getElementById("open_link");
+
+          let current_language = localStorage.getItem("simulator_language") || "fr";
+          let current_index = -1;
+
+          /* stepUrl: relative URL of one version's page (explicit index.html so file:// works) */
+          function stepUrl(index) {
+              return `../simple/rope-simulation_${index + 1}/index.html`;
+          }
+
+          /* clampIndex: read a 1-based step number and return a valid 0-based index */
+          function clampIndex(step_number) {
+              const parsed = Number.parseInt(step_number, 10);
+              if (!Number.isFinite(parsed)) {
+                  return 0;
+              }
+              return Math.min(Math.max(parsed, 1), steps.length) - 1;
+          }
+
+          /* renderText: refresh every language-dependent text for the current step */
+          function renderText() {
+              const step = steps[current_index];
+              document.getElementById("step_counter").textContent = `${strings.step[current_language]} ${current_index + 1} / ${steps.length}`;
+              document.getElementById("step_title").textContent = step.title[current_language];
+              document.getElementById("step_description").textContent = step.description[current_language];
+              frame.title = step.title[current_language];
+              for (const button of dots_container.children) {
+                  const index = Number(button.dataset.index);
+                  button.title = steps[index].title[current_language];
+              }
+          }
+
+          /* showStep: load one version and sync navigation state */
+          function showStep(index) {
+              if (index === current_index) {
+                  return;
+              }
+              current_index = index;
+              frame.src = stepUrl(index);
+              open_link.href = stepUrl(index);
+              previous_button.disabled = index === 0;
+              next_button.disabled = index === steps.length - 1;
+              for (const button of dots_container.children) {
+                  if (Number(button.dataset.index) === index) {
+                      button.setAttribute("aria-current", "step");
+                  } else {
+                      button.removeAttribute("aria-current");
+                  }
+              }
+              history.replaceState(null, "", `#${index + 1}`);
+              renderText();
+          }
+
+          /* applyLanguage: swap static texts, aria labels, and persist the choice */
+          function applyLanguage(language) {
+              current_language = language;
+              localStorage.setItem("simulator_language", language);
+              document.documentElement.lang = language;
+              for (const element of document.querySelectorAll("[data-i18n]")) {
+                  element.textContent = strings[element.dataset.i18n][language];
+              }
+              for (const element of document.querySelectorAll("[data-i18n-label]")) {
+                  element.setAttribute("aria-label", strings[element.dataset.i18nLabel][language]);
+              }
+              document.getElementById("language_toggle").textContent = language === "fr" ? "EN" : "FR";
+              renderText();
+          }
+
+          steps.forEach((step, index) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = String(index + 1);
+              button.dataset.index = String(index);
+              button.addEventListener("click", () => showStep(index));
+              dots_container.append(button);
+          });
+
+          previous_button.addEventListener("click", () => showStep(Math.max(current_index - 1, 0)));
+          next_button.addEventListener("click", () => showStep(Math.min(current_index + 1, steps.length - 1)));
+          document.addEventListener("keydown", (event) => {
+              if (event.target instanceof HTMLInputElement) {
+                  return;
+              }
+              if (event.key === "ArrowLeft") {
+                  showStep(Math.max(current_index - 1, 0));
+              } else if (event.key === "ArrowRight") {
+                  showStep(Math.min(current_index + 1, steps.length - 1));
+              }
+          });
+          window.addEventListener("hashchange", () => showStep(clampIndex(location.hash.slice(1))));
+          document.getElementById("language_toggle").addEventListener("click", () => {
+              applyLanguage(current_language === "fr" ? "en" : "fr");
+          });
+
+          showStep(clampIndex(location.hash.slice(1)));
+          applyLanguage(current_language);
+      })();
+    </script>
+  </body>
+</html>
