@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!--
+  index.html — Bucket-simulation sandbox, step 1: a bar turning in the vertical
+  plane about a fixed pivot at an imposed angular velocity, with a control
+  panel (play/pause, single step, imposed angular velocity ω_c).
+  Works over file:// (classic scripts).
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seau qui tourne</title>
+  <style>
+    :root {
+      --background: #f4f6f8;
+      --panel: #ffffff;
+      --ink: #1d2733;
+      --border: #d8dee5;
+      --accent: #1f6feb;
+      --rope: #8a5a2b;
+      --weight: #4a5563;
+      --bar: #5b6b7d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #12161b;
+        --panel: #1b2128;
+        --ink: #e6edf3;
+        --border: #2d3540;
+        --accent: #4c8dff;
+        --rope: #d29a5c;
+        --weight: #9aa6b4;
+        --bar: #a9b7c6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: var(--background);
+      color: var(--ink);
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 16em;
+      gap: 0.75em;
+      padding: 1em;
+      height: 100vh;
+      min-height: 360px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0.6em;
+      padding: 0.75em;
+    }
+    .scene-panel { display: flex; padding: 0.4em; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .controls { align-self: start; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; margin-bottom: 0.8em; }
+    button {
+      min-height: 2.4em;
+      border: 1px solid var(--border);
+      border-radius: 0.4em;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85em;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+    #play-button { background: var(--accent); border-color: var(--accent); color: #fff; }
+    label { display: block; font-size: 0.85em; margin: 0.6em 0 0.25em; }
+    .row { display: flex; gap: 0.5em; align-items: center; }
+    input[type="range"] { flex: 1; min-width: 0; }
+    input[type="number"] {
+      width: 4.5em;
+      font: inherit;
+      font-size: 0.85em;
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 0.3em;
+      padding: 0.2em;
+    }
+    .unit { font-size: 0.8em; }
+    @media (max-width: 700px) {
+      main { grid-template-columns: 1fr; height: auto; }
+      .scene-panel { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel scene-panel">
+      <canvas id="scene"></canvas>
+    </section>
+    <section class="panel controls">
+      <div class="buttons">
+        <button id="play-button" type="button"></button>
+        <button id="step-button" type="button">Pas suivant</button>
+      </div>
+      <label for="omega-slider">Vitesse angulaire imposée ω<sub>c</sub></label>
+      <div class="row">
+        <input id="omega-slider" type="range" min="-10" max="10" step="0.1">
+        <input id="omega-number" type="number" min="-10" max="10" step="0.1">
+        <span class="unit">rad/s</span>
+      </div>
+    </section>
+  </main>
+  <script src="calcul.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
